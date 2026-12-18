@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>index.html — about:blank Popup + PiP Lab</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    button {
+      padding: 12px 24px;
+      font-size: 16px;
+      font-weight: 500;
+      color: #ffffff;
+      background: #111827;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #374151;
+    }
+  </style>
+</head>
+<body>
+  <button id="open-popup-btn">Open about:blank Popup</button>
+
+  <script>
+    const TARGET_URL = "https://example.com";
+    const openPopupBtn = document.getElementById("open-popup-btn");
+
+    openPopupBtn.addEventListener("click", () => {
+      const popup = window.open(
+        "about:blank",
+        "aboutBlankPipPopup",
+        "popup,width=520,height=420,noopener=no"
+      );
+
+      if (!popup) {
+        console.warn("Popup blocked by browser.");
+        return;
+      }
+
+      const doc = popup.document;
+      doc.title = "about:blank Popup";
+      doc.body.style.margin = "0";
+      doc.body.style.height = "100vh";
+      doc.body.style.background = "#ffffff";
+      doc.body.style.display = "flex";
+      doc.body.style.flexDirection = "column";
+      doc.body.style.alignItems = "center";
+      doc.body.style.justifyContent = "center";
+      doc.body.style.gap = "12px";
+      doc.body.style.fontFamily = "system-ui, -apple-system, sans-serif";
+
+      const pipBtn = doc.createElement("button");
+      pipBtn.id = "open-pip-btn";
+      pipBtn.textContent = "Open PiP";
+      pipBtn.style.padding = "12px 24px";
+      pipBtn.style.fontSize = "16px";
+      pipBtn.style.color = "#ffffff";
+      pipBtn.style.background = "#111827";
+      pipBtn.style.border = "none";
+      pipBtn.style.borderRadius = "8px";
+      pipBtn.style.cursor = "pointer";
+
+      const log = doc.createElement("pre");
+      log.style.fontSize = "12px";
+      log.style.color = "#374151";
+      log.style.maxWidth = "90%";
+      log.style.whiteSpace = "pre-wrap";
+      log.textContent = "Popup opened. Click Open PiP.";
+
+      pipBtn.addEventListener("click", () => {
+        const hasApi = "documentPictureInPicture" in popup;
+        const info = `hasApi=${hasApi}, origin=${popup.origin}`;
+        log.textContent = info;
+        console.log("[about:blank popup PiP]", info);
+
+        if (!hasApi) {
+          log.textContent += "\ndocumentPictureInPicture is not available on this popup.";
+          return;
+        }
+
+        popup.documentPictureInPicture
+          .requestWindow({ width: 450, height: 350 })
+          .then((pipWindow) => {
+            log.textContent += "\nPiP window opened.";
+            pipWindow.document.body.style.margin = "0";
+            pipWindow.document.body.style.overflow = "hidden";
+
+            const iframe = pipWindow.document.createElement("iframe");
+            iframe.src = TARGET_URL;
+            iframe.style.width = "100vw";
+            iframe.style.height = "100vh";
+            iframe.style.border = "none";
+            pipWindow.document.body.appendChild(iframe);
+          })
+          .catch((err) => {
+            log.textContent += `\nRejected: ${err.name}: ${err.message}`;
+            console.error("[about:blank popup PiP]", err);
+          });
+      });
+
+      doc.body.append(pipBtn, log);
+    });
+  </script>
+</body>
+</html>
