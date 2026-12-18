@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>index.html — about:blank Popup + PiP Lab</title>
+  <title>Window + PiP Test</title>
   <style>
     html, body {
       margin: 0;
@@ -11,10 +11,13 @@
       height: 100%;
       background: #ffffff;
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 12px;
       font-family: system-ui, -apple-system, sans-serif;
     }
+
     button {
       padding: 12px 24px;
       font-size: 16px;
@@ -25,92 +28,96 @@
       border-radius: 8px;
       cursor: pointer;
     }
+
     button:hover {
       background: #374151;
+    }
+
+    #log {
+      font-size: 12px;
+      color: #374151;
+      white-space: pre-wrap;
+      max-width: 90%;
     }
   </style>
 </head>
 <body>
-  <button id="open-popup-btn">Open about:blank Popup</button>
+  <div id="controls">
+    <button id="open-win-btn">Open Window</button>
+    <button id="open-pip-btn">Open PiP</button>
+  </div>
+  <pre id="log">Ready. Click Open Window or Open PiP.</pre>
 
   <script>
     const TARGET_URL = "https://example.com";
-    const openPopupBtn = document.getElementById("open-popup-btn");
+    const openWinBtn = document.getElementById("open-win-btn");
+    const openPipBtn = document.getElementById("open-pip-btn");
+    const logEl = document.getElementById("log");
 
-    openPopupBtn.addEventListener("click", () => {
-      const popup = window.open(
-        "about:blank",
-        "aboutBlankPipPopup",
-        "popup,width=520,height=420,noopener=no"
+    // Hide the "Open Window" button inside child windows so it stays focused on PiP
+    if (window.opener && window.opener !== window) {
+      openWinBtn.style.display = "none";
+      logEl.textContent = `Opened window (origin: ${window.origin}). Click Open PiP.`;
+    }
+
+    openWinBtn.addEventListener("click", () => {
+      const win = window.open(
+        window.location.href,
+        "pipTestWindow",
+        "popup,width=520,height=420"
       );
 
-      if (!popup) {
-        console.warn("Popup blocked by browser.");
+      if (!win) {
+        logEl.textContent = "Popup blocked by browser.";
+      } else {
+        logEl.textContent = "Opened separate window. Click Open PiP inside that window.";
+      }
+    });
+
+    openPipBtn.addEventListener("click", async () => {
+      const hasApi = "documentPictureInPicture" in window;
+      logEl.textContent = `origin=${window.origin}, hasApi=${hasApi}`;
+
+      if (!hasApi) {
+        logEl.textContent += "\nDocument Picture-in-Picture is not supported in this browser.";
         return;
       }
 
-      const doc = popup.document;
-      doc.title = "about:blank Popup";
-      doc.body.style.margin = "0";
-      doc.body.style.height = "100vh";
-      doc.body.style.background = "#ffffff";
-      doc.body.style.display = "flex";
-      doc.body.style.flexDirection = "column";
-      doc.body.style.alignItems = "center";
-      doc.body.style.justifyContent = "center";
-      doc.body.style.gap = "12px";
-      doc.body.style.fontFamily = "system-ui, -apple-system, sans-serif";
+      if (window.documentPictureInPicture.window) {
+        logEl.textContent += "\nPiP window is already open.";
+        return;
+      }
 
-      const pipBtn = doc.createElement("button");
-      pipBtn.id = "open-pip-btn";
-      pipBtn.textContent = "Open PiP";
-      pipBtn.style.padding = "12px 24px";
-      pipBtn.style.fontSize = "16px";
-      pipBtn.style.color = "#ffffff";
-      pipBtn.style.background = "#111827";
-      pipBtn.style.border = "none";
-      pipBtn.style.borderRadius = "8px";
-      pipBtn.style.cursor = "pointer";
+      try {
+        const pipWindow = await window.documentPictureInPicture.requestWindow({
+          width: 450,
+          height: 350,
+        });
 
-      const log = doc.createElement("pre");
-      log.style.fontSize = "12px";
-      log.style.color = "#374151";
-      log.style.maxWidth = "90%";
-      log.style.whiteSpace = "pre-wrap";
-      log.textContent = "Popup opened. Click Open PiP.";
+        pipWindow.document.body.style.margin = "0";
+        pipWindow.document.body.style.padding = "0";
+        pipWindow.document.body.style.overflow = "hidden";
+        pipWindow.document.body.style.background = "#ffffff";
 
-      pipBtn.addEventListener("click", () => {
-        const hasApi = "documentPictureInPicture" in popup;
-        const info = `hasApi=${hasApi}, origin=${popup.origin}`;
-        log.textContent = info;
-        console.log("[about:blank popup PiP]", info);
+        const iframe = pipWindow.document.createElement("iframe");
+        iframe.src = TARGET_URL;
+        iframe.style.width = "100vw";
+        iframe.style.height = "100vh";
+        iframe.style.border = "none";
+        iframe.allow = "autoplay; fullscreen; clipboard-write";
 
-        if (!hasApi) {
-          log.textContent += "\ndocumentPictureInPicture is not available on this popup.";
-          return;
-        }
+        pipWindow.document.body.appendChild(iframe);
 
-        popup.documentPictureInPicture
-          .requestWindow({ width: 450, height: 350 })
-          .then((pipWindow) => {
-            log.textContent += "\nPiP window opened.";
-            pipWindow.document.body.style.margin = "0";
-            pipWindow.document.body.style.overflow = "hidden";
+        pipWindow.addEventListener("pagehide", () => {
+          iframe.remove();
+          logEl.textContent += "\nPiP window closed.";
+        });
 
-            const iframe = pipWindow.document.createElement("iframe");
-            iframe.src = TARGET_URL;
-            iframe.style.width = "100vw";
-            iframe.style.height = "100vh";
-            iframe.style.border = "none";
-            pipWindow.document.body.appendChild(iframe);
-          })
-          .catch((err) => {
-            log.textContent += `\nRejected: ${err.name}: ${err.message}`;
-            console.error("[about:blank popup PiP]", err);
-          });
-      });
-
-      doc.body.append(pipBtn, log);
+        logEl.textContent += "\nPiP window opened.";
+      } catch (err) {
+        logEl.textContent += `\nRejected: ${err.name}: ${err.message}`;
+        console.error(err);
+      }
     });
   </script>
 </body>
