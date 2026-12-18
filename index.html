@@ -22,10 +22,35 @@
       flex-direction: column;
     }
 
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: #f9fafb;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 13px;
+    }
+
+    .page-title {
+      font-weight: 600;
+      color: #111827;
+    }
+
+    #page-version {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #374151;
+      background: #e5e7eb;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
     .controls {
       display: flex;
+      align-items: center;
       gap: 12px;
-      padding: 16px;
+      padding: 14px 16px;
       justify-content: center;
       border-bottom: 1px solid #e5e7eb;
     }
@@ -64,6 +89,11 @@
   </style>
 </head>
 <body>
+  <header class="topbar">
+    <span class="page-title">Frame Lab</span>
+    <span id="page-version">Version: v1.0.0</span>
+  </header>
+
   <div class="controls">
     <button id="popup-btn" type="button">Open in Popup</button>
     <button id="app-iframe-btn" type="button">Open in App</button>
@@ -74,7 +104,11 @@
   </div>
 
   <script>
+    const APP_VERSION = "v1.0.0";
     const TARGET_URL = "https://example.com";
+
+    document.getElementById("page-version").textContent = `Version: ${APP_VERSION}`;
+    document.title = `Two Button Frame Lab (${APP_VERSION})`;
 
     const popupBtn = document.getElementById("popup-btn");
     const appIframeBtn = document.getElementById("app-iframe-btn");
@@ -86,7 +120,7 @@
         <html>
           <head>
             <meta charset="UTF-8">
-            <title>Popup Frame</title>
+            <title>Popup Frame (${APP_VERSION})</title>
             <style>
               html, body, iframe {
                 margin: 0;
