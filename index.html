@@ -3,79 +3,35 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PWA Window Lab</title>
+  <title>Two Button Frame Lab</title>
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#111827">
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
+      font-family: system-ui, -apple-system, sans-serif;
       background: #ffffff;
       color: #111827;
-      font-family: system-ui, -apple-system, sans-serif;
-    }
-
-    /* Custom draggable title bar when Window Controls Overlay is active */
-    #title-bar {
-      position: fixed;
-      left: env(titlebar-area-x, 0);
-      top: env(titlebar-area-y, 0);
-      width: env(titlebar-area-width, 100%);
-      height: env(titlebar-area-height, 36px);
-      background: #111827;
-      color: #ffffff;
-      display: flex;
-      align-items: center;
-      padding: 0 12px;
-      box-sizing: border-box;
-      font-size: 13px;
-      font-weight: 500;
-      app-region: drag;
-      -webkit-app-region: drag;
-      z-index: 10;
-    }
-
-    .screen {
-      height: 100%;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      padding: 48px 20px 20px;
-      box-sizing: border-box;
-      text-align: center;
     }
 
-    [hidden] {
-      display: none !important;
-    }
-
-    h2 {
-      margin: 0;
-      font-size: 22px;
-    }
-
-    p, pre {
-      margin: 0;
-      font-size: 14px;
-      color: #374151;
-      max-width: 480px;
-      white-space: pre-wrap;
-      line-height: 1.5;
-    }
-
-    .btn-row {
+    .controls {
       display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px;
       justify-content: center;
+      border-bottom: 1px solid #e5e7eb;
     }
 
     button {
-      padding: 12px 22px;
+      padding: 12px 20px;
       font-size: 15px;
       font-weight: 500;
       color: #ffffff;
@@ -88,136 +44,77 @@
     button:hover {
       background: #374151;
     }
+
+    .frame-area {
+      flex: 1;
+      width: 100%;
+      position: relative;
+    }
+
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: none;
+    }
+
+    iframe.visible {
+      display: block;
+    }
   </style>
 </head>
 <body>
-  <div id="title-bar">PWA Window Lab</div>
+  <div class="controls">
+    <button id="popup-btn" type="button">Open in Popup</button>
+    <button id="app-iframe-btn" type="button">Open in App</button>
+  </div>
 
-  <!-- Browser Tab Gate Screen -->
-  <section id="gate-screen" class="screen">
-    <h2>Open in Installed App Mode</h2>
-    <p id="gate-status">This interface is configured to unlock when launched from its installed web app window. Install the app or open it from your installed apps.</p>
-    <div class="btn-row">
-      <button id="install-btn" hidden>Install App</button>
-    </div>
-  </section>
-
-  <!-- Installed App Screen -->
-  <main id="app-screen" class="screen" hidden>
-    <h2>Standalone App Window Active</h2>
-    <div class="btn-row">
-      <button id="open-pip-btn">Open PiP</button>
-      <button id="open-win-btn">Open App Window</button>
-    </div>
-    <pre id="app-log">Ready inside installed app mode.</pre>
-  </main>
+  <div class="frame-area">
+    <iframe id="app-frame" allow="autoplay; fullscreen; clipboard-write"></iframe>
+  </div>
 
   <script>
     const TARGET_URL = "https://example.com";
 
-    const gateScreen = document.getElementById("gate-screen");
-    const appScreen = document.getElementById("app-screen");
-    const installBtn = document.getElementById("install-btn");
-    const gateStatus = document.getElementById("gate-status");
+    const popupBtn = document.getElementById("popup-btn");
+    const appIframeBtn = document.getElementById("app-iframe-btn");
+    const appFrame = document.getElementById("app-frame");
 
-    const openPipBtn = document.getElementById("open-pip-btn");
-    const openWinBtn = document.getElementById("open-win-btn");
-    const appLog = document.getElementById("app-log");
+    popupBtn.addEventListener("click", () => {
+      const html = `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <meta charset="UTF-8">
+            <title>Popup Frame</title>
+            <style>
+              html, body, iframe {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                border: none;
+                display: block;
+              }
+            </style>
+          </head>
+          <body>
+            <iframe src="${TARGET_URL}" allow="autoplay; fullscreen; clipboard-write"></iframe>
+          </body>
+        </html>
+      `;
 
-    let deferredPrompt = null;
-
-    function isInstalledAppMode() {
-      return (
-        window.matchMedia("(display-mode: standalone)").matches ||
-        window.matchMedia("(display-mode: window-controls-overlay)").matches ||
-        window.navigator.standalone === true
-      );
-    }
-
-    function syncModeUI() {
-      const inApp = isInstalledAppMode();
-      gateScreen.hidden = inApp;
-      appScreen.hidden = !inApp;
-    }
-
-    syncModeUI();
-
-    for (const query of ["(display-mode: standalone)", "(display-mode: window-controls-overlay)"]) {
-      window.matchMedia(query).addEventListener("change", syncModeUI);
-    }
-
-    // Capture browser install prompt in normal browser tabs
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      installBtn.hidden = false;
-      gateStatus.textContent = "Ready to install. Click 'Install App' below (or use your browser's address bar install icon).";
-    });
-
-    installBtn.addEventListener("click", async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      gateStatus.textContent = `Install prompt choice: ${outcome}`;
-      deferredPrompt = null;
-      installBtn.hidden = true;
-    });
-
-    window.addEventListener("appinstalled", () => {
-      deferredPrompt = null;
-      installBtn.hidden = true;
-      gateStatus.textContent = "App installed! Open 'PWA Window Lab' from your browser apps or desktop/start menu to unlock the app view.";
-    });
-
-    // Open a secondary same-origin popup window from inside the PWA
-    openWinBtn.addEventListener("click", () => {
-      const popup = window.open(window.location.href, "_blank", "popup,width=520,height=420");
-      appLog.textContent = popup
-        ? "Opened secondary window."
-        : "Popup was blocked by the browser.";
-    });
-
-    // Open floating always-on-top Document PiP from inside the PWA
-    openPipBtn.addEventListener("click", async () => {
-      if (!("documentPictureInPicture" in window)) {
-        appLog.textContent = "Document Picture-in-Picture is not supported in this browser.";
-        return;
+      const popup = window.open("", "framePopupWindow", "popup,width=640,height=480");
+      if (popup) {
+        popup.document.open();
+        popup.document.write(html);
+        popup.document.close();
       }
+    });
 
-      if (window.documentPictureInPicture.window) {
-        appLog.textContent = "A Document PiP window is already open.";
-        return;
-      }
-
-      try {
-        const pipWindow = await window.documentPictureInPicture.requestWindow({
-          width: 450,
-          height: 350
-        });
-
-        pipWindow.document.body.style.margin = "0";
-        pipWindow.document.body.style.padding = "0";
-        pipWindow.document.body.style.overflow = "hidden";
-        pipWindow.document.body.style.background = "#ffffff";
-
-        const iframe = pipWindow.document.createElement("iframe");
-        iframe.src = TARGET_URL;
-        iframe.style.width = "100vw";
-        iframe.style.height = "100vh";
-        iframe.style.border = "none";
-        iframe.allow = "autoplay; fullscreen; clipboard-write";
-
-        pipWindow.document.body.appendChild(iframe);
-
-        pipWindow.addEventListener("pagehide", () => {
-          iframe.remove();
-          appLog.textContent = "Document PiP window closed.";
-        });
-
-        appLog.textContent = "Document PiP window opened.";
-      } catch (err) {
-        appLog.textContent = `PiP error: ${err.name}: ${err.message}`;
-      }
+    appIframeBtn.addEventListener("click", () => {
+      appFrame.src = TARGET_URL;
+      appFrame.classList.add("visible");
     });
   </script>
 </body>
