@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>App Frame</title>
+  <title>New Tab</title>
   <link rel="manifest" href="./manifest.json">
   <style>
     * {
@@ -17,7 +17,6 @@
       height: 100%;
       background: #ffffff;
       overflow: hidden;
-      font-family: system-ui, -apple-system, sans-serif;
     }
 
     [hidden] {
@@ -28,10 +27,6 @@
       width: 100%;
       height: 100%;
       background: #ffffff;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
     }
 
     #app-view {
@@ -45,41 +40,21 @@
       border: none;
       display: block;
     }
-
-    .action-btn {
-      padding: 10px 18px;
-      font-size: 14px;
-      background: #111827;
-      color: #ffffff;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-    }
   </style>
 </head>
 <body>
-  <!-- Blank browser tab view + prompt/fallback actions -->
-  <div id="browser-view">
-    <button id="open-app-btn" class="action-btn" type="button" hidden>Open App</button>
-    <button id="fallback-install-btn" class="action-btn" type="button" hidden>Install App</button>
-  </div>
+  <div id="browser-view"></div>
 
-  <!-- Full-screen iframe only inside installed app window -->
   <main id="app-view" hidden>
     <iframe id="app-frame" allow="autoplay; fullscreen; clipboard-write"></iframe>
   </main>
 
   <script>
-    const TARGET_URL = "https://flux-one-delta.vercel.app/main.html";
+    const TARGET_URL = "https://example.com";
 
     const browserView = document.getElementById("browser-view");
     const appView = document.getElementById("app-view");
     const appFrame = document.getElementById("app-frame");
-    const openAppBtn = document.getElementById("open-app-btn");
-    const fallbackInstallBtn = document.getElementById("fallback-install-btn");
-
-    let deferredPrompt = null;
-    let hasPrompted = false;
 
     function isInstalledAppMode() {
       return (
@@ -87,10 +62,6 @@
         window.matchMedia("(display-mode: window-controls-overlay)").matches ||
         window.navigator.standalone === true
       );
-    }
-
-    function openAppWindow() {
-      window.location.href = "./";
     }
 
     function syncModeUI() {
@@ -107,83 +78,11 @@
       }
     }
 
-    async function triggerInstallPrompt() {
-      if (!deferredPrompt) return;
-      const promptEvent = deferredPrompt;
-      deferredPrompt = null;
-      fallbackInstallBtn.hidden = true;
-      promptEvent.prompt();
-      await promptEvent.userChoice;
-    }
-
-    async function checkIfAppInstalled() {
-      if (isInstalledAppMode() || !("getInstalledRelatedApps" in navigator)) {
-        return false;
-      }
-
-      try {
-        const relatedApps = await navigator.getInstalledRelatedApps();
-        const installed = Array.isArray(relatedApps) && relatedApps.length > 0;
-        if (installed) {
-          openAppBtn.hidden = false;
-          if (!hasPrompted) {
-            hasPrompted = true;
-            if (window.confirm("Would you like to open the app?")) {
-              openAppWindow();
-            }
-          }
-          return true;
-        }
-      } catch {
-        // Ignore if unsupported or restricted in context
-      }
-
-      return false;
-    }
-
     syncModeUI();
-
-    if (!isInstalledAppMode()) {
-      checkIfAppInstalled();
-    }
 
     for (const query of ["(display-mode: standalone)", "(display-mode: window-controls-overlay)"]) {
       window.matchMedia(query).addEventListener("change", syncModeUI);
     }
-
-    openAppBtn.addEventListener("click", () => {
-      openAppWindow();
-    });
-
-    window.addEventListener("beforeinstallprompt", async (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-
-      if (isInstalledAppMode()) return;
-
-      const alreadyInstalled = await checkIfAppInstalled();
-      if (alreadyInstalled) return;
-
-      fallbackInstallBtn.hidden = false;
-
-      if (!hasPrompted) {
-        hasPrompted = true;
-        const wantsInstall = window.confirm("Would you like to download/install this app?");
-        if (wantsInstall) {
-          triggerInstallPrompt();
-        }
-      }
-    });
-
-    fallbackInstallBtn.addEventListener("click", () => {
-      triggerInstallPrompt();
-    });
-
-    window.addEventListener("appinstalled", () => {
-      deferredPrompt = null;
-      fallbackInstallBtn.hidden = true;
-      openAppBtn.hidden = false;
-    });
   </script>
 </body>
 </html>
