@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Two Button Frame Lab</title>
+  <title>App Frame</title>
   <link rel="manifest" href="./manifest.json">
   <style>
     * {
@@ -15,141 +15,71 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      font-family: system-ui, -apple-system, sans-serif;
       background: #ffffff;
-      color: #111827;
-      display: flex;
-      flex-direction: column;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
     }
 
     [hidden] {
       display: none !important;
     }
 
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 10px 16px;
-      background: #f9fafb;
-      border-bottom: 1px solid #e5e7eb;
-      font-size: 13px;
-    }
-
-    .page-title {
-      font-weight: 600;
-      color: #111827;
-    }
-
-    #page-version {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      color: #374151;
-      background: #e5e7eb;
-      padding: 3px 8px;
-      border-radius: 999px;
-    }
-
-    #install-screen {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      padding: 20px;
-    }
-
-    #app-screen {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
+    #browser-view {
       width: 100%;
       height: 100%;
-    }
-
-    .controls {
+      background: #ffffff;
       display: flex;
       align-items: center;
-      gap: 12px;
-      padding: 14px 16px;
       justify-content: center;
-      border-bottom: 1px solid #e5e7eb;
+      gap: 12px;
     }
 
-    button {
-      padding: 12px 20px;
-      font-size: 15px;
-      font-weight: 500;
-      color: #ffffff;
-      background: #111827;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    button:hover {
-      background: #374151;
-    }
-
-    .frame-area {
-      flex: 1;
+    #app-view {
       width: 100%;
-      position: relative;
+      height: 100%;
     }
 
     iframe {
       width: 100%;
       height: 100%;
       border: none;
-      display: none;
+      display: block;
     }
 
-    iframe.visible {
-      display: block;
+    .action-btn {
+      padding: 10px 18px;
+      font-size: 14px;
+      background: #111827;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <header class="topbar">
-    <span class="page-title">Frame Lab</span>
-    <span id="page-version">Version: v1.0.0</span>
-  </header>
+  <!-- Blank browser tab view + prompt/fallback actions -->
+  <div id="browser-view">
+    <button id="open-app-btn" class="action-btn" type="button" hidden>Open App</button>
+    <button id="fallback-install-btn" class="action-btn" type="button" hidden>Install App</button>
+  </div>
 
-  <!-- Browser Tab View: Version badge + Install / Open App buttons -->
-  <section id="install-screen">
-    <button id="install-btn" type="button" hidden>Install App</button>
-    <button id="open-app-btn" type="button" hidden>Open App</button>
-  </section>
-
-  <!-- Installed App View: Popup/App buttons + Iframe -->
-  <main id="app-screen" hidden>
-    <div class="controls">
-      <button id="popup-btn" type="button">Open in Popup</button>
-      <button id="app-iframe-btn" type="button">Open in App</button>
-    </div>
-
-    <div class="frame-area">
-      <iframe id="app-frame" allow="autoplay; fullscreen; clipboard-write"></iframe>
-    </div>
+  <!-- Full-screen iframe only inside installed app window -->
+  <main id="app-view" hidden>
+    <iframe id="app-frame" allow="autoplay; fullscreen; clipboard-write"></iframe>
   </main>
 
   <script>
-    const APP_VERSION = "v1.0.0";
     const TARGET_URL = "https://example.com";
 
-    document.getElementById("page-version").textContent = `Version: ${APP_VERSION}`;
-    document.title = `Two Button Frame Lab (${APP_VERSION})`;
-
-    const installScreen = document.getElementById("install-screen");
-    const appScreen = document.getElementById("app-screen");
-    const installBtn = document.getElementById("install-btn");
-    const openAppBtn = document.getElementById("open-app-btn");
-    const popupBtn = document.getElementById("popup-btn");
-    const appIframeBtn = document.getElementById("app-iframe-btn");
+    const browserView = document.getElementById("browser-view");
+    const appView = document.getElementById("app-view");
     const appFrame = document.getElementById("app-frame");
+    const openAppBtn = document.getElementById("open-app-btn");
+    const fallbackInstallBtn = document.getElementById("fallback-install-btn");
 
     let deferredPrompt = null;
+    let hasPrompted = false;
 
     function isInstalledAppMode() {
       return (
@@ -159,90 +89,100 @@
       );
     }
 
-    function syncModeUI() {
-      const inApp = isInstalledAppMode();
-      appScreen.hidden = !inApp;
-      installScreen.hidden = inApp;
+    function openAppWindow() {
+      window.location.href = "./";
     }
 
-    async function checkInstalledState() {
-      if (isInstalledAppMode() || !("getInstalledRelatedApps" in navigator)) return;
-      try {
-        const apps = await navigator.getInstalledRelatedApps();
-        if (apps.length > 0) {
-          openAppBtn.hidden = false;
+    function syncModeUI() {
+      const inApp = isInstalledAppMode();
+      appView.hidden = !inApp;
+      browserView.hidden = inApp;
+
+      if (inApp) {
+        if (appFrame.src !== TARGET_URL) {
+          appFrame.src = TARGET_URL;
         }
-      } catch {
-        // Ignore if unsupported or restricted in the current context
+      } else {
+        appFrame.removeAttribute("src");
       }
     }
 
+    async function triggerInstallPrompt() {
+      if (!deferredPrompt) return;
+      const promptEvent = deferredPrompt;
+      deferredPrompt = null;
+      fallbackInstallBtn.hidden = true;
+      promptEvent.prompt();
+      await promptEvent.userChoice;
+    }
+
+    async function checkIfAppInstalled() {
+      if (isInstalledAppMode() || !("getInstalledRelatedApps" in navigator)) {
+        return false;
+      }
+
+      try {
+        const relatedApps = await navigator.getInstalledRelatedApps();
+        const installed = Array.isArray(relatedApps) && relatedApps.length > 0;
+        if (installed) {
+          openAppBtn.hidden = false;
+          if (!hasPrompted) {
+            hasPrompted = true;
+            if (window.confirm("Would you like to open the app?")) {
+              openAppWindow();
+            }
+          }
+          return true;
+        }
+      } catch {
+        // Ignore if unsupported or restricted in context
+      }
+
+      return false;
+    }
+
     syncModeUI();
-    checkInstalledState();
+
+    if (!isInstalledAppMode()) {
+      checkIfAppInstalled();
+    }
 
     for (const query of ["(display-mode: standalone)", "(display-mode: window-controls-overlay)"]) {
       window.matchMedia(query).addEventListener("change", syncModeUI);
     }
 
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      installBtn.hidden = false;
+    openAppBtn.addEventListener("click", () => {
+      openAppWindow();
     });
 
-    installBtn.addEventListener("click", async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
-      deferredPrompt = null;
-      installBtn.hidden = true;
+    window.addEventListener("beforeinstallprompt", async (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+
+      if (isInstalledAppMode()) return;
+
+      const alreadyInstalled = await checkIfAppInstalled();
+      if (alreadyInstalled) return;
+
+      fallbackInstallBtn.hidden = false;
+
+      if (!hasPrompted) {
+        hasPrompted = true;
+        const wantsInstall = window.confirm("Would you like to download/install this app?");
+        if (wantsInstall) {
+          triggerInstallPrompt();
+        }
+      }
+    });
+
+    fallbackInstallBtn.addEventListener("click", () => {
+      triggerInstallPrompt();
     });
 
     window.addEventListener("appinstalled", () => {
       deferredPrompt = null;
-      installBtn.hidden = true;
+      fallbackInstallBtn.hidden = true;
       openAppBtn.hidden = false;
-    });
-
-    openAppBtn.addEventListener("click", () => {
-      window.open("./", "_blank", "noopener");
-    });
-
-    popupBtn.addEventListener("click", () => {
-      const html = `
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <meta charset="UTF-8">
-            <title>Popup Frame (${APP_VERSION})</title>
-            <style>
-              html, body, iframe {
-                margin: 0;
-                padding: 0;
-                width: 100%;
-                height: 100%;
-                border: none;
-                display: block;
-              }
-            </style>
-          </head>
-          <body>
-            <iframe src="${TARGET_URL}" allow="autoplay; fullscreen; clipboard-write"></iframe>
-          </body>
-        </html>
-      `;
-
-      const popup = window.open("", "framePopupWindow", "popup,width=640,height=480");
-      if (popup) {
-        popup.document.open();
-        popup.document.write(html);
-        popup.document.close();
-      }
-    });
-
-    appIframeBtn.addEventListener("click", () => {
-      appFrame.src = TARGET_URL;
-      appFrame.classList.add("visible");
     });
   </script>
 </body>
