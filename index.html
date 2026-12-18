@@ -22,6 +22,10 @@
       flex-direction: column;
     }
 
+    [hidden] {
+      display: none !important;
+    }
+
     .topbar {
       display: flex;
       align-items: center;
@@ -44,6 +48,24 @@
       background: #e5e7eb;
       padding: 3px 8px;
       border-radius: 999px;
+    }
+
+    #install-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 20px;
+    }
+
+    #app-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
     }
 
     .controls {
@@ -94,14 +116,23 @@
     <span id="page-version">Version: v1.0.0</span>
   </header>
 
-  <div class="controls">
-    <button id="popup-btn" type="button">Open in Popup</button>
-    <button id="app-iframe-btn" type="button">Open in App</button>
-  </div>
+  <!-- Browser Tab View: Version badge + Install / Open App buttons -->
+  <section id="install-screen">
+    <button id="install-btn" type="button" hidden>Install App</button>
+    <button id="open-app-btn" type="button" hidden>Open App</button>
+  </section>
 
-  <div class="frame-area">
-    <iframe id="app-frame" allow="autoplay; fullscreen; clipboard-write"></iframe>
-  </div>
+  <!-- Installed App View: Popup/App buttons + Iframe -->
+  <main id="app-screen" hidden>
+    <div class="controls">
+      <button id="popup-btn" type="button">Open in Popup</button>
+      <button id="app-iframe-btn" type="button">Open in App</button>
+    </div>
+
+    <div class="frame-area">
+      <iframe id="app-frame" allow="autoplay; fullscreen; clipboard-write"></iframe>
+    </div>
+  </main>
 
   <script>
     const APP_VERSION = "v1.0.0";
@@ -110,9 +141,72 @@
     document.getElementById("page-version").textContent = `Version: ${APP_VERSION}`;
     document.title = `Two Button Frame Lab (${APP_VERSION})`;
 
+    const installScreen = document.getElementById("install-screen");
+    const appScreen = document.getElementById("app-screen");
+    const installBtn = document.getElementById("install-btn");
+    const openAppBtn = document.getElementById("open-app-btn");
     const popupBtn = document.getElementById("popup-btn");
     const appIframeBtn = document.getElementById("app-iframe-btn");
     const appFrame = document.getElementById("app-frame");
+
+    let deferredPrompt = null;
+
+    function isInstalledAppMode() {
+      return (
+        window.matchMedia("(display-mode: standalone)").matches ||
+        window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+        window.navigator.standalone === true
+      );
+    }
+
+    function syncModeUI() {
+      const inApp = isInstalledAppMode();
+      appScreen.hidden = !inApp;
+      installScreen.hidden = inApp;
+    }
+
+    async function checkInstalledState() {
+      if (isInstalledAppMode() || !("getInstalledRelatedApps" in navigator)) return;
+      try {
+        const apps = await navigator.getInstalledRelatedApps();
+        if (apps.length > 0) {
+          openAppBtn.hidden = false;
+        }
+      } catch {
+        // Ignore if unsupported or restricted in the current context
+      }
+    }
+
+    syncModeUI();
+    checkInstalledState();
+
+    for (const query of ["(display-mode: standalone)", "(display-mode: window-controls-overlay)"]) {
+      window.matchMedia(query).addEventListener("change", syncModeUI);
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.hidden = false;
+    });
+
+    installBtn.addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.hidden = true;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredPrompt = null;
+      installBtn.hidden = true;
+      openAppBtn.hidden = false;
+    });
+
+    openAppBtn.addEventListener("click", () => {
+      window.open("./", "_blank", "noopener");
+    });
 
     popupBtn.addEventListener("click", () => {
       const html = `
